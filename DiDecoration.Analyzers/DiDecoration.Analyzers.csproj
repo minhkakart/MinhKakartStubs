@@ -28,9 +28,23 @@
     <None Include="$(TargetPath)" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="DiDecoration" Version="$(VersionPrefix)" />
-  </ItemGroup>
+  <Target Name="GenerateDiDecorationDependencyProps" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <_DependencyPropsFile>$(IntermediateOutputPath)build\DiDecoration.Analyzers.props</_DependencyPropsFile>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)build\" />
+    <ItemGroup>
+      <_DependencyPropsLines Include="&lt;Project&gt;" />
+      <_DependencyPropsLines Include="  &lt;ItemGroup&gt;" />
+      <_DependencyPropsLines Include="    &lt;PackageReference Include=&quot;DiDecoration&quot; Version=&quot;$(DiDecorationMinVersion)&quot; /&gt;" />
+      <_DependencyPropsLines Include="  &lt;/ItemGroup&gt;" />
+      <_DependencyPropsLines Include="&lt;/Project&gt;" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_DependencyPropsFile)" Lines="@(_DependencyPropsLines)" Overwrite="true" />
+    <ItemGroup>
+      <None Include="$(_DependencyPropsFile)" Pack="true" PackagePath="build" Visible="false" />
+    </ItemGroup>
+  </Target>
 
 </Project>
 
