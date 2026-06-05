@@ -9,9 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DiDecoration\DiDecoration.csproj" />
-    <ProjectReference Include="..\DiDecoration.Analyzers\DiDecoration.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\DiDecoration.Generators\DiDecoration.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="DiDecoration" Version="1.1.0" />
+    <PackageReference Include="DiDecoration.Generators" Version="1.1.1" />
   </ItemGroup>
 
 </Project>

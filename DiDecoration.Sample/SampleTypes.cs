@@ -1,6 +1,4 @@
 using DiDecoration.Attributes;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace DiDecoration.Sample;
 
@@ -9,7 +7,6 @@ public interface IWelcomeMessageService
     string GetMessage();
 }
 
-[SingletonService(typeof(IWelcomeMessageService))]
 [SingletonService(typeof(IWelcomeMessageService))]
 public sealed class WelcomeMessageService : IWelcomeMessageService
 {
