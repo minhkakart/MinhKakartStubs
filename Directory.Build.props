@@ -1,7 +1,6 @@
 <Project>
 
   <PropertyGroup>
-    <VersionPrefix>1.1.0</VersionPrefix>
     <DiDecorationMinVersion>1.0.0</DiDecorationMinVersion>
     <Authors>Minh Kakart</Authors>
     <Company>Minh Kakart</Company>
