@@ -10,6 +10,7 @@ public interface IWelcomeMessageService
 }
 
 [SingletonService(typeof(IWelcomeMessageService))]
+[SingletonService(typeof(IWelcomeMessageService))]
 public sealed class WelcomeMessageService : IWelcomeMessageService
 {
     public string GetMessage() => "Hello from the DiDecoration sample app.";

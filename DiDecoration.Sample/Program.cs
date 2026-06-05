@@ -1,6 +1,5 @@
 using DiDecoration.Generated;
 using DiDecoration.Sample;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);

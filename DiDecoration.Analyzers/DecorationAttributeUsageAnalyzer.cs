@@ -155,7 +155,7 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            if (!ImplementsOrDerivesFrom(handlerType, DelegatingHandlerName))
+            if (!InheritsFrom(handlerType, DelegatingHandlerName))
             {
                 Report(context, InvalidHttpClientRule, attribute,
                     $"Handler type {handlerType.ToDisplayString()} does not inherit from DelegatingHandler.");
@@ -191,19 +191,14 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
             return namedServiceTypes;
         }
 
-        if (attribute.ConstructorArguments.Length == 0)
+        if (attribute.ConstructorArguments.Length >= 1
+            && attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array)
         {
-            return [];
+            return attribute.ConstructorArguments[0].Values.Select(value => value.Value as INamedTypeSymbol);
         }
 
-        if (attribute.ConstructorArguments.Length == 1)
-        {
-            return attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array
-                ? attribute.ConstructorArguments[0].Values.Select(value => value.Value as INamedTypeSymbol)
-                : [];
-        }
-
-        if (attribute.ConstructorArguments.Length >= 2 && attribute.ConstructorArguments[1].Value is INamedTypeSymbol singleServiceType)
+        if (attribute.ConstructorArguments.Length >= 2
+            && attribute.ConstructorArguments[1].Value is INamedTypeSymbol singleServiceType)
         {
             return [singleServiceType];
         }
@@ -212,7 +207,14 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
     }
 
     private static INamedTypeSymbol? GetFirstTypeArgument(AttributeData attribute)
-        => attribute.ConstructorArguments.Length > 0 ? attribute.ConstructorArguments[0].Value as INamedTypeSymbol : null;
+    {
+        var named = attribute.NamedArguments.FirstOrDefault(a => a.Key == "ServiceType");
+        if (named.Value.Value is INamedTypeSymbol namedType)
+            return namedType;
+        return attribute.ConstructorArguments.Length > 0
+            ? attribute.ConstructorArguments[0].Value as INamedTypeSymbol
+            : null;
+    }
 
     private static string? GetConstructorStringArgument(AttributeData attribute, int index)
         => attribute.ConstructorArguments.Length > index ? attribute.ConstructorArguments[index].Value as string : null;
@@ -253,7 +255,9 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
             separatorIndex = header.IndexOf(':');
         }
 
-        return separatorIndex > 0 && separatorIndex < header.Length - 1;
+        return separatorIndex > 0
+            && separatorIndex < header.Length - 1
+            && !string.IsNullOrWhiteSpace(header.Substring(0, separatorIndex));
     }
 
     private static bool IsValidServiceMapping(INamedTypeSymbol serviceClass, INamedTypeSymbol serviceType)
@@ -282,11 +286,8 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    private static bool ImplementsOrDerivesFrom(INamedTypeSymbol type, string metadataName)
-        => InheritsFrom(type, metadataName) || Implements(type, metadataName);
-
     private static bool Implements(INamedTypeSymbol type, INamedTypeSymbol interfaceType)
-        => type.AllInterfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface, interfaceType) || SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, interfaceType.OriginalDefinition));
+        => type.AllInterfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface, interfaceType));
 
     private static bool Implements(INamedTypeSymbol type, string metadataName)
         => type.AllInterfaces.Any(@interface => @interface.ToDisplayString() == metadataName || @interface.OriginalDefinition.ToDisplayString() == metadataName);
