@@ -28,6 +28,20 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void Scanning_requires_an_assembly()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().Build();
+
+        Assert.Throws<ArgumentNullException>("assembly", () => services.RegisterDecorators(configuration, null!));
+        Assert.Throws<ArgumentNullException>("assembly", () => services.RegisterServices(null!));
+        Assert.Throws<ArgumentNullException>("assembly", () => services.RegisterHostedServices(null!));
+        Assert.Throws<ArgumentNullException>("assembly", () => services.RegisterHttpClients(null!));
+        Assert.Throws<ArgumentNullException>("assembly", () => services.RegisterOptions(configuration, null!));
+        Assert.Throws<ArgumentNullException>("assembly", () => DiDecoration.Utils.DecorationDiagnostics.Analyze(null!));
+    }
+
+    [Fact]
     public void RegisterServices_throws_for_invalid_service_mapping()
     {
         var assembly = CreateDynamicAssembly(

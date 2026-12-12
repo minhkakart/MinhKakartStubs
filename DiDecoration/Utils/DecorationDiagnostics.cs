@@ -43,7 +43,7 @@ public static class DecorationDiagnostics
     /// <summary>
     /// Scans an assembly and returns all discovered diagnostics without throwing.
     /// </summary>
-    public static ImmutableList<DecorationDiagnostic> Analyze(Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static ImmutableList<DecorationDiagnostic> Analyze(Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         var diagnostics = ImmutableList.CreateBuilder<DecorationDiagnostic>();
 
@@ -60,7 +60,7 @@ public static class DecorationDiagnostics
     /// <summary>
     /// Scans an assembly and throws when any error-level diagnostics are discovered.
     /// </summary>
-    public static ImmutableList<DecorationDiagnostic> Validate(Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static ImmutableList<DecorationDiagnostic> Validate(Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         var diagnostics = Analyze(assembly, scanOptions);
         var errors = diagnostics.Where(d => d.Severity == DecorationDiagnosticSeverity.Error).ToImmutableList();
@@ -243,7 +243,7 @@ public static class DecorationDiagnostics
 }
 
 /// <summary>
-/// Represents a failure produced by <see cref="DecorationDiagnostics.Validate(System.Reflection.Assembly?, DecorationScanOptions?)"/>.
+/// Represents a failure produced by <see cref="DecorationDiagnostics.Validate(System.Reflection.Assembly, DecorationScanOptions?)"/>.
 /// </summary>
 public sealed class DecorationValidationException : InvalidOperationException
 {

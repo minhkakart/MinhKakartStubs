@@ -18,10 +18,10 @@ public static class ServiceCollectionExtensions
     /// this method remains the runtime-scanning fallback.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
-    /// <param name="configuration">Optional configuration root used for option binding.</param>
-    /// <param name="assembly">The assembly to scan. When <c>null</c>, the current assembly is scanned.</param>
+    /// <param name="configuration">Configuration root used for option binding, or <c>null</c> to skip options.</param>
+    /// <param name="assembly">The assembly to scan.</param>
     /// <param name="scanOptions">Optional scan filters that apply to all registrations.</param>
-    public static IServiceCollection RegisterDecorators(this IServiceCollection services, IConfiguration? configuration = null, Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static IServiceCollection RegisterDecorators(this IServiceCollection services, IConfiguration? configuration, Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -44,13 +44,14 @@ public static class ServiceCollectionExtensions
     /// The <see cref="IServiceCollection"/> to add services to.
     /// </param>
     /// <param name="assembly">
-    /// The <see cref="Assembly"/> to scan for services. When <c>null</c>, the current assembly is scanned.
+    /// The <see cref="Assembly"/> to scan for services.
     /// </param>
     /// <param name="scanOptions">
     /// Optional scan filters that narrow which classes are included.
     /// </param>
     /// <remarks>
     /// <para>
+    /// Classes are registered in ordinal order of their full type name, not in declaration order.
     /// Classes can declare multiple <see cref="ServiceAttribute"/> instances. By default, the first registration for a service type wins;
     /// set <see cref="ServiceAttribute.Multiple"/> to <c>true</c> when you want to keep additional registrations in the collection.
     /// </para>
@@ -62,7 +63,7 @@ public static class ServiceCollectionExtensions
     /// </example>
     /// </para>
     /// </remarks>
-    public static IServiceCollection RegisterServices(this IServiceCollection services, Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static IServiceCollection RegisterServices(this IServiceCollection services, Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -129,7 +130,7 @@ public static class ServiceCollectionExtensions
     /// The <see cref="IServiceCollection"/> to add hosted services to.
     /// </param>
     /// <param name="assembly">
-    /// The <see cref="Assembly"/> to scan for hosted services. When <c>null</c>, the current assembly is scanned.
+    /// The <see cref="Assembly"/> to scan for hosted services.
     /// </param>
     /// <param name="scanOptions">
     /// Optional scan filters that narrow which classes are included.
@@ -152,7 +153,7 @@ public static class ServiceCollectionExtensions
     /// </code>
     /// </example>
     /// </remarks>
-    public static IServiceCollection RegisterHostedServices(this IServiceCollection services, Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static IServiceCollection RegisterHostedServices(this IServiceCollection services, Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -198,7 +199,7 @@ public static class ServiceCollectionExtensions
     /// The <see cref="IServiceCollection"/> to add HTTP clients to.
     /// </param>
     /// <param name="assembly">
-    /// The <see cref="Assembly"/> to scan for clients. When <c>null</c>, the current assembly is scanned.
+    /// The <see cref="Assembly"/> to scan for clients.
     /// </param>
     /// <param name="scanOptions">
     /// Optional scan filters that narrow which classes are included.
@@ -213,7 +214,7 @@ public static class ServiceCollectionExtensions
     /// </code>
     /// </example>
     /// </remarks>
-    public static IServiceCollection RegisterHttpClients(this IServiceCollection services, Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static IServiceCollection RegisterHttpClients(this IServiceCollection services, Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -313,7 +314,7 @@ public static class ServiceCollectionExtensions
     /// The <see cref="IConfiguration"/> root used to resolve each option section.
     /// </param>
     /// <param name="assembly">
-    /// The <see cref="Assembly"/> to scan for options. When <c>null</c>, the current assembly is scanned.
+    /// The <see cref="Assembly"/> to scan for options.
     /// </param>
     /// <param name="scanOptions">
     /// Optional scan filters that narrow which classes are included.
@@ -325,7 +326,7 @@ public static class ServiceCollectionExtensions
     /// </code>
     /// </example>
     /// </remarks>
-    public static IServiceCollection RegisterOptions(this IServiceCollection services, IConfiguration configuration, Assembly? assembly = null, DecorationScanOptions? scanOptions = null)
+    public static IServiceCollection RegisterOptions(this IServiceCollection services, IConfiguration configuration, Assembly assembly, DecorationScanOptions? scanOptions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);

@@ -7,7 +7,7 @@ namespace DiDecoration.Attributes;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Apply this attribute to a class to control its lifetime and, optionally, the service interfaces it should be registered as.
+/// Apply this attribute to a class to control its lifetime and, optionally, the interfaces or base classes it should be registered as.
 /// If no service types are supplied, the class is registered as itself.
 /// </para>
 /// <para>
@@ -52,12 +52,6 @@ public class ServiceAttribute : Attribute
         Key = key;
         ServiceTypes = serviceTypes;
         Multiple = multiple;
-
-        foreach (var serviceType in serviceTypes ?? [])
-        {
-            if (serviceType is not null && !serviceType.IsInterface)
-                throw new InvalidOperationException($"Service type {serviceType.FullName} must be an interface.");
-        }
     }
 }
 

@@ -287,7 +287,10 @@ public sealed class DecorationAttributeUsageAnalyzer : DiagnosticAnalyzer
     }
 
     private static bool Implements(INamedTypeSymbol type, INamedTypeSymbol interfaceType)
-        => type.AllInterfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface, interfaceType));
+        => interfaceType.IsUnboundGenericType
+            // typeof(IRepo<>) is an unbound type, so it never equals the constructed interface directly.
+            ? type.IsGenericType && type.AllInterfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, interfaceType.OriginalDefinition))
+            : type.AllInterfaces.Any(@interface => SymbolEqualityComparer.Default.Equals(@interface, interfaceType));
 
     private static bool Implements(INamedTypeSymbol type, string metadataName)
         => type.AllInterfaces.Any(@interface => @interface.ToDisplayString() == metadataName || @interface.OriginalDefinition.ToDisplayString() == metadataName);

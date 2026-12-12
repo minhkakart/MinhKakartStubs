@@ -7,7 +7,7 @@
     <Product>DiDecoration</Product>
     <Description>Attribute-driven helpers for registering services, hosted services, typed HTTP clients, and options in Microsoft.Extensions.DependencyInjection.</Description>
     <PackageDescription>Attribute-driven helpers for registering services, hosted services, typed HTTP clients, and options in Microsoft.Extensions.DependencyInjection.</PackageDescription>
-    <PackageReleaseNotes>v1.1.0 — .NET 8/netstandard2.0 multi-targeting, analyzer DDI001–DDI004, auto-install of DiDecoration.Analyzers, and NuGet dependency wiring for DiDecoration.Generators/Analyzers.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.2.0: the assembly argument is now required, duplicate registrations are won by type name order, the source generator matches the runtime scan (keys, HTTP handlers, records, partial and base classes), and DDI001 accepts open generics again. See docs/releases/v1.2.0.md in the repository.</PackageReleaseNotes>
     <PackageCopyright>Copyright (c) 2026 Minh Kakart</PackageCopyright>
     <PackageTags>dependency-injection;aspnetcore;httpclient;options;source-generation</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

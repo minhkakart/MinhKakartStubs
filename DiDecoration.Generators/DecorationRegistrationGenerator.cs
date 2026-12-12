@@ -11,6 +11,7 @@ namespace DiDecoration.Generators;
 [Generator(LanguageNames.CSharp)]
 public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 {
+    private const string AttributeNamespace = "DiDecoration.Attributes";
     private const string SingletonServiceAttributeName = "SingletonServiceAttribute";
     private const string ScopedServiceAttributeName = "ScopedServiceAttribute";
     private const string TransientServiceAttributeName = "TransientServiceAttribute";
@@ -21,7 +22,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var classDecorations = context.SyntaxProvider.CreateSyntaxProvider(
-                predicate: static (node, _) => node is ClassDeclarationSyntax { AttributeLists.Count: > 0 },
+                predicate: static (node, _) => node is ClassDeclarationSyntax { AttributeLists.Count: > 0 } or RecordDeclarationSyntax { AttributeLists.Count: > 0 },
                 transform: static (syntaxContext, cancellationToken) => TryCreateClassDecorations(syntaxContext, cancellationToken))
             .Where(static decorations => decorations is not null)
             .Select(static (decorations, _) => decorations!);
@@ -36,12 +37,12 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
     private static ClassDecorations? TryCreateClassDecorations(GeneratorSyntaxContext context, CancellationToken cancellationToken)
     {
-        if (context.Node is not ClassDeclarationSyntax classSyntax)
+        if (context.Node is not TypeDeclarationSyntax typeSyntax)
         {
             return null;
         }
 
-        if (context.SemanticModel.GetDeclaredSymbol(classSyntax, cancellationToken) is not INamedTypeSymbol typeSymbol)
+        if (context.SemanticModel.GetDeclaredSymbol(typeSyntax, cancellationToken) is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } typeSymbol)
         {
             return null;
         }
@@ -53,6 +54,11 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
         foreach (var attribute in typeSymbol.GetAttributes())
         {
+            if (attribute.AttributeClass?.ContainingNamespace?.ToDisplayString() != AttributeNamespace)
+            {
+                continue;
+            }
+
             var attributeName = attribute.AttributeClass?.Name;
             switch (attributeName)
             {
@@ -83,7 +89,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         }
 
         return new ClassDecorations(
-            GetTypeName(typeSymbol),
+            GetMetadataName(typeSymbol),
             services.ToImmutable(),
             hostedServices.ToImmutable(),
             httpClients.ToImmutable(),
@@ -97,12 +103,21 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         ImmutableArray<ServiceRegistration>.Builder registrations)
     {
         var serviceTypes = GetTypeArray(attribute, "ServiceTypes");
+        if (serviceTypes.Length == 0
+            && IsKeyedConstructor(attribute)
+            && !attribute.NamedArguments.Any(argument => argument.Key == "ServiceTypes")
+            && attribute.ConstructorArguments[1].Value is ITypeSymbol keyedServiceType)
+        {
+            serviceTypes = [keyedServiceType];
+        }
+
         if (serviceTypes.Length == 0)
         {
             serviceTypes = [implementationType];
         }
 
         var multiple = GetNamedBool(attribute, "Multiple") ?? false;
+        var key = GetServiceKey(attribute);
 
         foreach (var serviceType in serviceTypes)
         {
@@ -115,6 +130,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
                 ServiceType: GetTypeName(serviceType),
                 ImplementationType: GetTypeName(implementationType),
                 Lifetime: lifetime,
+                Key: key,
                 Multiple: multiple));
         }
     }
@@ -127,7 +143,8 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         var serviceType = GetSingleType(attribute, "ServiceType");
         registrations.Add(new HostedServiceRegistration(
             HostedType: GetTypeName(hostedType),
-            ServiceType: serviceType is null ? null : GetTypeName(serviceType)));
+            ServiceType: serviceType is null ? null : GetTypeName(serviceType),
+            Key: GetNamedConstant(attribute, "Key")));
     }
 
     private static void AddHttpClientRegistration(
@@ -147,7 +164,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
         registrations.Add(new HttpClientRegistration(
             ClientType: GetTypeName(clientType),
-            ClientName: clientName,
+            ClientName: string.IsNullOrWhiteSpace(clientName) ? GetMetadataName(clientType) : clientName!.Trim(),
             BaseUrl: baseUrl,
             TimeoutSeconds: timeoutSeconds,
             DefaultHeaders: defaultHeaders,
@@ -175,18 +192,74 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
     {
         if (attribute.NamedArguments.FirstOrDefault(argument => argument.Key == namedArgumentName).Value is { Kind: TypedConstantKind.Array } namedArray)
         {
-            return namedArray.Values.Select(value => value.Value as ITypeSymbol).ToImmutableArray();
+            return GetTypes(namedArray);
         }
 
         foreach (var constructorArgument in attribute.ConstructorArguments)
         {
             if (constructorArgument.Kind == TypedConstantKind.Array)
             {
-                return constructorArgument.Values.Select(value => value.Value as ITypeSymbol).ToImmutableArray();
+                return GetTypes(constructorArgument);
             }
         }
 
         return [];
+    }
+
+    private static ImmutableArray<ITypeSymbol?> GetTypes(TypedConstant array)
+        => array.IsNull ? [] : array.Values.Select(value => value.Value as ITypeSymbol).ToImmutableArray();
+
+    /// <summary>
+    /// Matches the <c>(object key, Type serviceType)</c> constructor; every other service constructor takes no arguments or one array.
+    /// </summary>
+    private static bool IsKeyedConstructor(AttributeData attribute)
+        => attribute.ConstructorArguments.Length == 2;
+
+    private static string? GetServiceKey(AttributeData attribute)
+    {
+        if (attribute.NamedArguments.Any(argument => argument.Key == "Key"))
+        {
+            return GetNamedConstant(attribute, "Key");
+        }
+
+        return IsKeyedConstructor(attribute) ? FormatConstant(attribute.ConstructorArguments[0]) : null;
+    }
+
+    private static string? GetNamedConstant(AttributeData attribute, string namedArgumentName)
+        => FormatConstant(attribute.NamedArguments.FirstOrDefault(argument => argument.Key == namedArgumentName).Value);
+
+    /// <summary>
+    /// Writes an attribute argument as a C# expression. Numbers keep an explicit cast because a boxed <c>1L</c> is not equal to a boxed <c>1</c>.
+    /// </summary>
+    private static string? FormatConstant(TypedConstant constant)
+    {
+        if (constant.Kind is TypedConstantKind.Error or TypedConstantKind.Array || constant.IsNull)
+        {
+            return null;
+        }
+
+        return constant.Kind switch
+        {
+            TypedConstantKind.Type => $"typeof({GetTypeName((ITypeSymbol)constant.Value!)})",
+            TypedConstantKind.Enum => $"({GetTypeName(constant.Type!)})({SymbolDisplay.FormatPrimitive(constant.Value!, quoteStrings: true, useHexadecimalNumbers: false)})",
+            _ when constant.Value is string text => FormatStringLiteral(text),
+            _ => $"({constant.Type!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})({SymbolDisplay.FormatPrimitive(constant.Value!, quoteStrings: true, useHexadecimalNumbers: false)})"
+        };
+    }
+
+    /// <summary>
+    /// Returns the same text as <see cref="System.Type.FullName"/>, so generated registrations sort like the runtime scan.
+    /// </summary>
+    private static string GetMetadataName(INamedTypeSymbol type)
+    {
+        if (type.ContainingType is not null)
+        {
+            return $"{GetMetadataName(type.ContainingType)}+{type.MetadataName}";
+        }
+
+        return type.ContainingNamespace is { IsGlobalNamespace: false } containingNamespace
+            ? $"{containingNamespace.ToDisplayString()}.{type.MetadataName}"
+            : type.MetadataName;
     }
 
     private static ITypeSymbol? GetSingleType(AttributeData attribute, string namedArgumentName)
@@ -312,22 +385,18 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
     private static string GenerateSource(ImmutableArray<ClassDecorations> classDecorations)
     {
-        var services = classDecorations.SelectMany(item => item.Services)
-            .OrderBy(item => item.ImplementationType, StringComparer.Ordinal)
-            .ThenBy(item => item.ServiceType, StringComparer.Ordinal)
+        // A partial class is reported once per decorated part. The order decides which implementation wins,
+        // so it must match AppUtils.GetClassTypes.
+        var classes = classDecorations
+            .GroupBy(item => item.MetadataName, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderBy(item => item.MetadataName, StringComparer.Ordinal)
             .ToImmutableArray();
 
-        var hostedServices = classDecorations.SelectMany(item => item.HostedServices)
-            .OrderBy(item => item.HostedType, StringComparer.Ordinal)
-            .ToImmutableArray();
-
-        var httpClients = classDecorations.SelectMany(item => item.HttpClients)
-            .OrderBy(item => item.ClientType, StringComparer.Ordinal)
-            .ToImmutableArray();
-
-        var options = classDecorations.SelectMany(item => item.Options)
-            .OrderBy(item => item.OptionType, StringComparer.Ordinal)
-            .ToImmutableArray();
+        var services = classes.SelectMany(item => item.Services).ToImmutableArray();
+        var hostedServices = classes.SelectMany(item => item.HostedServices).ToImmutableArray();
+        var httpClients = classes.SelectMany(item => item.HttpClients).ToImmutableArray();
+        var options = classes.SelectMany(item => item.Options).ToImmutableArray();
 
         var source = new StringBuilder();
         source.AppendLine("// <auto-generated />");
@@ -366,7 +435,8 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
         foreach (var service in services)
         {
-            var descriptor = $"new global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor(typeof({service.ServiceType}), typeof({service.ImplementationType}), global::Microsoft.Extensions.DependencyInjection.ServiceLifetime.{service.Lifetime})";
+            var key = service.Key is null ? string.Empty : $"{service.Key}, ";
+            var descriptor = $"new global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor(typeof({service.ServiceType}), {key}typeof({service.ImplementationType}), global::Microsoft.Extensions.DependencyInjection.ServiceLifetime.{service.Lifetime})";
             source.AppendLine(service.Multiple
                 ? $"        services.Add({descriptor});"
                 : $"        services.TryAdd({descriptor});");
@@ -383,7 +453,11 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         source.AppendLine("    {");
         foreach (var hostedService in hostedServices)
         {
-            if (hostedService.ServiceType is null)
+            if (hostedService.Key is not null)
+            {
+                source.AppendLine($"        services.AddSingleton<global::Microsoft.Extensions.Hosting.IHostedService>(sp => (global::Microsoft.Extensions.Hosting.IHostedService)sp.GetRequiredKeyedService(typeof({hostedService.ServiceType ?? hostedService.HostedType}), {hostedService.Key}));");
+            }
+            else if (hostedService.ServiceType is null)
             {
                 source.AppendLine($"        services.AddSingleton<global::Microsoft.Extensions.Hosting.IHostedService>(sp => (global::Microsoft.Extensions.Hosting.IHostedService)(sp.GetService(typeof({hostedService.HostedType})) ?? global::Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance(sp, typeof({hostedService.HostedType}))));");
             }
@@ -404,15 +478,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         source.AppendLine("    {");
         foreach (var httpClient in httpClients)
         {
-            if (!string.IsNullOrWhiteSpace(httpClient.ClientName))
-            {
-                source.AppendLine($"        global::Microsoft.Extensions.DependencyInjection.HttpClientFactoryServiceCollectionExtensions.AddHttpClient<{httpClient.ClientType}>(services, {FormatStringLiteral(httpClient.ClientName!)}, client =>");
-            }
-            else
-            {
-                source.AppendLine($"        global::Microsoft.Extensions.DependencyInjection.HttpClientFactoryServiceCollectionExtensions.AddHttpClient<{httpClient.ClientType}>(services, client =>");
-            }
-
+            source.AppendLine($"        global::Microsoft.Extensions.DependencyInjection.HttpClientFactoryServiceCollectionExtensions.AddHttpClient<{httpClient.ClientType}>(services, {FormatStringLiteral(httpClient.ClientName)}, client =>");
             source.AppendLine("        {");
             if (!string.IsNullOrWhiteSpace(httpClient.BaseUrl))
             {
@@ -441,7 +507,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
 
             foreach (var handlerType in httpClient.HandlerTypes)
             {
-                source.AppendLine($"            .AddHttpMessageHandler<{handlerType}>()");
+                source.AppendLine($"            .AddHttpMessageHandler(sp => sp.GetService<{handlerType}>() ?? global::Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<{handlerType}>(sp))");
             }
 
             source.AppendLine("            ;");
@@ -486,7 +552,7 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         => SymbolDisplay.FormatLiteral(value, true);
 
     private sealed record ClassDecorations(
-        string TypeName,
+        string MetadataName,
         ImmutableArray<ServiceRegistration> Services,
         ImmutableArray<HostedServiceRegistration> HostedServices,
         ImmutableArray<HttpClientRegistration> HttpClients,
@@ -496,15 +562,17 @@ public sealed class DecorationRegistrationGenerator : IIncrementalGenerator
         string ServiceType,
         string ImplementationType,
         string Lifetime,
+        string? Key,
         bool Multiple);
 
     private sealed record HostedServiceRegistration(
         string HostedType,
-        string? ServiceType);
+        string? ServiceType,
+        string? Key);
 
     private sealed record HttpClientRegistration(
         string ClientType,
-        string? ClientName,
+        string ClientName,
         string? BaseUrl,
         int TimeoutSeconds,
         ImmutableArray<string> DefaultHeaders,

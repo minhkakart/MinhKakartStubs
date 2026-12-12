@@ -128,6 +128,20 @@ public sealed class ValidService : IValidService
 {
 }
 
+public abstract class ValidBase { }
+
+[SingletonService(typeof(ValidBase))]
+public sealed class ValidDerived : ValidBase
+{
+}
+
+public interface IValidRepository<T> { }
+
+[ScopedService(typeof(IValidRepository<>))]
+public sealed class ValidRepository<T> : IValidRepository<T>
+{
+}
+
 public interface IValidHostedService { }
 
 [SingletonService(typeof(IValidHostedService))]

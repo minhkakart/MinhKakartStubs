@@ -40,7 +40,7 @@ public sealed class Stage4GeneratorTests
         Assert.Contains("services.Configure<global::Sample.SampleOptions>(configuration.GetSection(\"Sample:Options\"));", generatedSource);
     }
 
-    private static IEnumerable<MetadataReference> GetMetadataReferences()
+    internal static IEnumerable<MetadataReference> GetMetadataReferences()
     {
         var paths = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))!
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
